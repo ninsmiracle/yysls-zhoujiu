@@ -13,6 +13,20 @@ from detect_serial import likely_ports
 DEFAULT_BAUD = 115200
 
 
+def open_serial_without_reset(port: str, baud: int, timeout: float):
+    """Open USB-Serial/JTAG without asserting RTS/DTR boot/reset controls."""
+    import serial
+
+    ser = serial.Serial(port=None, baudrate=baud, timeout=timeout, rtscts=False, dsrdtr=False)
+    # On this XIAO ESP32-S3 USB-Serial/JTAG port, False/False resets the MCU.
+    # Keep the non-reset idle combination configured before opening the port.
+    ser.dtr = True
+    ser.rts = False
+    ser.port = port
+    ser.open()
+    return ser
+
+
 def send_command(port: str, baud: int, command: str, read_seconds: float) -> int:
     try:
         import serial
@@ -20,7 +34,7 @@ def send_command(port: str, baud: int, command: str, read_seconds: float) -> int
         print("pyserial is required. Run: uv sync", file=sys.stderr)
         return 2
 
-    with serial.Serial(port, baudrate=baud, timeout=0.1) as ser:
+    with open_serial_without_reset(port, baud, timeout=0.1) as ser:
         time.sleep(0.2)
         ser.reset_input_buffer()
         ser.write((command.strip() + "\n").encode())
@@ -43,11 +57,12 @@ def main() -> int:
 
     subparsers = parser.add_subparsers(dest="action", required=True)
 
-    subparsers.add_parser("big", help="run one full-size wing flap")
-    subparsers.add_parser("small", help="run one half-size wing flap")
-    subparsers.add_parser("big3", help="run three full-size wing flaps")
-    subparsers.add_parser("small3", help="run three half-size wing flaps")
-    subparsers.add_parser("center", help="center both wings")
+    subparsers.add_parser("test", help="run the safe 10%% dual-servo test flap")
+    subparsers.add_parser("big", help="run one configured dual-servo flap")
+    subparsers.add_parser("small", help="run one half-amplitude dual-servo flap")
+    subparsers.add_parser("big3", help="run three configured dual-servo flaps")
+    subparsers.add_parser("small3", help="run three half-amplitude dual-servo flaps")
+    subparsers.add_parser("center", help="center both servos")
     subparsers.add_parser("stop", help="stop servo pulses")
     subparsers.add_parser("status", help="print current firmware motion config")
 
@@ -60,7 +75,11 @@ def main() -> int:
     config_parser.add_argument("--down-us", type=int, required=True, help="wing-down pulse width")
     config_parser.add_argument("--move-ms", type=int, default=420, help="downstroke duration")
     config_parser.add_argument("--return-ms", type=int, default=520, help="upstroke/center return duration")
-    config_parser.add_argument("--hold-ms", type=int, default=120, help="hold time at wing endpoints")
+    config_parser.add_argument("--hold-ms", type=int, default=80, help="hold time at wing endpoints")
+
+    pulse_parser = subparsers.add_parser("pulse", help="set one or two servo pulse widths for calibration")
+    pulse_parser.add_argument("servo1_us", type=int, help="D3 servo logical pulse width in microseconds")
+    pulse_parser.add_argument("servo2_us", type=int, nargs="?", help="optional D9 servo logical pulse width")
 
     args = parser.parse_args()
     ports = likely_ports()
@@ -70,6 +89,7 @@ def main() -> int:
         return 1
 
     commands = {
+        "test": "test",
         "big": "f",
         "small": "m",
         "big3": "a",
@@ -83,6 +103,10 @@ def main() -> int:
         command = f"flap {args.scale} {args.count}"
     elif args.action == "config":
         command = f"cfg {args.up_us} {args.down_us} {args.move_ms} {args.return_ms} {args.hold_ms}"
+    elif args.action == "pulse":
+        command = f"pulse {args.servo1_us}"
+        if args.servo2_us is not None:
+            command += f" {args.servo2_us}"
     else:
         command = commands[args.action]
 

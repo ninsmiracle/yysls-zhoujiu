@@ -25,6 +25,20 @@ FALLBACK_PATTERNS = (
 )
 
 
+def open_serial_without_reset(port: str, baud: int, timeout: float):
+    """Open USB-Serial/JTAG without asserting RTS/DTR boot/reset controls."""
+    import serial
+
+    ser = serial.Serial(port=None, baudrate=baud, timeout=timeout, rtscts=False, dsrdtr=False)
+    # On this XIAO ESP32-S3 USB-Serial/JTAG port, False/False resets the MCU.
+    # Keep the non-reset idle combination configured before opening the port.
+    ser.dtr = True
+    ser.rts = False
+    ser.port = port
+    ser.open()
+    return ser
+
+
 def unique_ports(patterns: tuple[str, ...]) -> list[str]:
     ports: list[str] = []
     seen: set[str] = set()
@@ -53,8 +67,8 @@ def monitor(port: str, baud: int) -> int:
         return 2
 
     print(f"Opening {port} at {baud} baud. Press Ctrl-C to exit.", file=sys.stderr)
-    print("Type f, m, a, b, 1, 2, c, s, h or commands like 'flap 50 3'. Press Enter to send.", file=sys.stderr)
-    with serial.Serial(port, baudrate=baud, timeout=0) as ser:
+    print("Type test, f, m, a, b, 1, 2, c, s, h or commands like 'flap 25 3'. Press Enter to send.", file=sys.stderr)
+    with open_serial_without_reset(port, baud, timeout=0) as ser:
         try:
             while True:
                 readable, _, _ = select.select([ser, sys.stdin], [], [], 0.05)
