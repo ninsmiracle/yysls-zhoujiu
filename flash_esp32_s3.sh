@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKETCH_DIR="$ROOT_DIR/esp32_s3_motor_nudge"
-DEFAULT_FQBN="esp32:esp32:esp32s3"
+DEFAULT_FQBN="esp32:esp32:XIAO_ESP32S3"
 BAUD_RATE="115200"
 UPLOAD_SPEED="115200"
 
@@ -21,7 +21,7 @@ Usage:
 
 Options:
   --port <path>        Serial port, for example /dev/cu.usbserial-110
-  --fqbn <fqbn>        Board FQBN, default esp32:esp32:esp32s3
+  --fqbn <fqbn>        Board FQBN, default esp32:esp32:XIAO_ESP32S3
   --cli <path>         arduino-cli binary path
   --upload-speed <n>   Upload baud rate, default 115200
   --compile-only       Only compile the sketch
